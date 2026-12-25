@@ -20,6 +20,7 @@ public class Wacom.MainPage : Switchboard.SettingsPage {
     public MainPage () {
         Object (
             title: _("Pen & Drawing"),
+            description: _("Set up your drawing tablet and its pen."),
             icon: new ThemedIcon ("input-tablet")
         );
     }

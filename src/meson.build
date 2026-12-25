@@ -23,22 +23,24 @@ if meson.get_compiler('vala').version().version_compare('>=0.56.1')
     ]
 endif
 
+plug_deps = [
+    gtk_deps,
+    dependency('glib-2.0'),
+    dependency('gio-2.0'),
+    dependency('gobject-2.0'),
+    dependency('granite-7'),
+    dependency('gtk4'),
+    dependency('libadwaita-1'),
+    dependency('libwacom'),
+    dependency('gudev-1.0'),
+    switchboard_dep
+]
+
 shared_module(
     meson.project_name(),
     plug_files,
     config_file,
-    dependencies: [
-        gtk_deps,
-        dependency('glib-2.0'),
-        dependency('gio-2.0'),
-        dependency('gobject-2.0'),
-        dependency('granite-7'),
-        dependency('gtk4'),
-        dependency('libadwaita-1'),
-        dependency('libwacom'),
-        dependency('gudev-1.0'),
-        switchboard_dep
-    ],
+    dependencies: plug_deps,
     install: true,
     install_dir : join_paths(switchboard_plugsdir, 'hardware')
 )

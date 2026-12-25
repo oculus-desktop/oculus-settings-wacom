@@ -1,0 +1,14 @@
+<!-- Just the keys the page uses, so that the test does not depend on what is installed -->
+<schemalist>
+  <schema id="org.gnome.desktop.peripherals.tablet">
+    <key name="mapping" type="s"><default>'absolute'</default></key>
+    <key name="left-handed" type="b"><default>false</default></key>
+  </schema>
+  <schema id="org.gnome.desktop.peripherals.tablet.stylus">
+    <key name="button-action" type="s"><default>'default'</default></key>
+    <key name="secondary-button-action" type="s"><default>'default'</default></key>
+    <key name="tertiary-button-action" type="s"><default>'default'</default></key>
+    <key name="pressure-curve" type="ai"><default>[0, 0, 100, 100]</default></key>
+    <key name="eraser-pressure-curve" type="ai"><default>[0, 75, 25, 100]</default></key>
+  </schema>
+</schemalist>

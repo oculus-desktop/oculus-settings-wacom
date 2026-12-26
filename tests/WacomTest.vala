@@ -155,10 +155,56 @@ Gtk.Scale scale_beside (Gtk.Widget root, string label) {
     error ("no setting called %s", label);
 }
 
+/* The page or view of the case that is running, in a window */
+void show (Gtk.Widget widget) {
+    var window = new Gtk.Window () { child = widget, default_width = 800, default_height = 600 };
+    window.present ();
+}
+
+void remove_tree (string path) {
+    if (FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK)) {
+        try {
+            var dir = Dir.open (path);
+            unowned string? name;
+            while ((name = dir.read_name ()) != null) {
+                remove_tree (Path.build_filename (path, name));
+            }
+        } catch (FileError e) {
+            error (e.message);
+        }
+    }
+
+    assert_cmpint (FileUtils.remove (path), CompareOperator.EQ, 0);
+}
+
+/* The folder the tool map keeps its files in: empty at the start of each case. GLib remembers the cache folder, so
+ * that one stays for the run */
+void set_up (void* fixture) {
+    DirUtils.create_with_parents (Path.build_filename (cache, "com.oculusdesktop.settings", "wacom"), 0700);
+}
+
+void tear_down (void* fixture) {
+    remove_tree (Path.build_filename (cache, "com.oculusdesktop.settings"));
+}
+
+void tear_down_page (void* fixture) {
+    var toplevels = Gtk.Window.get_toplevels ();
+    var windows = new GenericArray<Gtk.Window> ();
+    for (uint i = 0; i < toplevels.get_n_items (); i++) {
+        windows.add ((Gtk.Window) toplevels.get_item (i));
+    }
+
+    for (uint i = 0; i < windows.length; i++) {
+        windows[i].destroy ();
+    }
+
+    spin (50);
+    tear_down (fixture);
+}
+
 void test_stylus_view () {
     var view = new Wacom.StylusView ();
-    var window = new Gtk.Window () { child = view };
-    window.present ();
+    show (view);
     assert_false (view.is_stylus_supported (make_tool (1, 0x7ffffff)));
 
     var two = stylus_with (2);
@@ -223,7 +269,6 @@ void test_stylus_view () {
         assert_cmpstr (other.get_string ("tertiary-button-action"), CompareOperator.EQ, "back");
     }
 
-    window.destroy ();
 }
 
 void test_tablet_view () {
@@ -243,8 +288,7 @@ void test_plug () {
     var plug = new Wacom.Plug ();
     var widget = plug.get_widget ();
     assert_true (widget == plug.get_widget ());
-    var window = new Gtk.Window () { child = widget, default_width = 800, default_height = 600 };
-    window.present ();
+    show (widget);
     spin (200);
 
     var manager = Wacom.Backend.DeviceManager.get_default ();
@@ -270,7 +314,6 @@ void test_plug () {
     plug.search.begin ("pen", (obj, res) => results = plug.search.end (res));
     spin (100);
     assert_cmpint (results.size, CompareOperator.EQ, 0);
-    window.destroy ();
 }
 
 int main (string[] args) {
@@ -288,12 +331,15 @@ int main (string[] args) {
     if (area == "tools") {
         // The first map finds no cache yet, which it warns about
         Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
-        Test.add_func ("/tools/remembered", test_remembered_tools);
-        Test.add_func ("/tools/without-serial", test_pen_without_serial);
-        Test.add_func ("/tools/damaged-cache", test_damaged_cache);
+        var suite = new TestSuite ("tools");
+        suite.add (new TestCase ("remembered", set_up, (fixture) => test_remembered_tools (), tear_down));
+        suite.add (new TestCase ("without-serial", set_up, (fixture) => test_pen_without_serial (), tear_down));
+        suite.add (new TestCase ("damaged-cache", set_up, (fixture) => test_damaged_cache (), tear_down));
+        TestSuite.get_root ().add_suite ((owned) suite);
     } else {
         Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
         if (!Gtk.init_check ()) {
+            remove_tree (cache);
             return 77;
         }
 
@@ -307,10 +353,14 @@ int main (string[] args) {
         }
 
         GLib.Application.set_default (app);
-        Test.add_func ("/page/stylus", test_stylus_view);
-        Test.add_func ("/page/tablet", test_tablet_view);
-        Test.add_func ("/page/plug", test_plug);
+        var suite = new TestSuite ("page");
+        suite.add (new TestCase ("stylus", set_up, (fixture) => test_stylus_view (), tear_down_page));
+        suite.add (new TestCase ("tablet", set_up, (fixture) => test_tablet_view (), tear_down_page));
+        suite.add (new TestCase ("plug", set_up, (fixture) => test_plug (), tear_down_page));
+        TestSuite.get_root ().add_suite ((owned) suite);
     }
 
-    return Test.run ();
+    var status = Test.run ();
+    remove_tree (cache);
+    return status;
 }
